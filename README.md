@@ -1,5 +1,6 @@
 # BEAT - Basic Experiment for Astronomical Timing
-This repository hosts a small, hands-on pulsar demonstrator developed for AstroFest in 2026. A rotating infrared source is recorded as a time series and analysed in time and frequency domains to reveal hidden spin periods, introducing pulsars, periodic signals, and Fourier analysis in a playful, hands-on way. 
+
+This repository hosts a small, hands-on pulsar demonstrator developed for AstroFest 2026. It records a rotating infrared source as a time series and analyses it in both time and frequency domains to reveal hidden spin periods. This playful, hands-on approach introduces concepts of pulsars, periodic signals, and Fourier analysis.
 
 ## Using the Notebook with Voilà
 
@@ -11,4 +12,13 @@ To run the interactive notebook as a standalone web application, use Voilà. Thi
 
 ### Running the App
 1. Navigate to the repository directory.
-2. Run the following command, replacing `notebook.ipynb` with the actual notebook filename (e.g., `beat_demo.ipynb`):
+2. Run the following command:
+   ```
+   voila beat/notebook/BEAT.ipynb
+   ```
+
+   If you're using WSL on Windows, you might prefer to use the `--no-browser` flag to display the app link in the terminal instead of opening it in a browser automatically:
+   ```
+   voila beat/notebook/BEAT.ipynb --no-browser
+   ```
+
