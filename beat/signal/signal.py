@@ -162,12 +162,12 @@ class BaseSignalHub:
     def __init__(
         self,
         buffer_seconds: float = 20.0,
-        fs_hint_hz: Optional[float] = 200.0,
+        fs_hint_hz: Optional[float] = 10.0,
         analysis_window_seconds: float = 5.0,
         fold_bins: int = 64,
         psd_nfft: Optional[int] = None,
         period_s: Optional[float] = None,              # if None, can estimate from PSD peak
-        analysis_min_interval_s: float = 0.10,
+        analysis_min_interval_s: float = 0.50,
     ):
         self.buffer_seconds = float(buffer_seconds)
         self.fs_hint_hz = fs_hint_hz if fs_hint_hz is None else float(fs_hint_hz)
@@ -333,6 +333,7 @@ class BaseSignalHub:
         P = self.period_s
         if P is None and self._psd_cache is not None:
             P = self._estimate_period_from_psd(self._psd_cache)
+        P = self._estimate_period_from_psd(self._psd_cache)
 
         if P is not None and np.isfinite(P) and P > 0:
             self.period_s = P
@@ -654,12 +655,12 @@ class ESP32SerialHub(BaseSignalHub):
 
     def __init__(
         self,
-        port: str = '/dev/ttyUSB0',
+        port: str = '/dev/ttyUSB1',
         baudrate: int = 115200,
-        use_esp32_timestamps: bool = False,
+        use_esp32_timestamps: bool = True,
         queue_max: int = 200000,
         **base_kwargs
-    ):
+    ):  
         """
         Initialize the ESP32 serial hub.
 
@@ -697,7 +698,7 @@ class ESP32SerialHub(BaseSignalHub):
         # import serial  # local import for notebook friendliness
 
         self._ser = serial.Serial(self.port, self.baudrate, timeout=1)
-        time.sleep(0.2)
+        time.sleep(2)
         try:
             self._ser.reset_input_buffer()
         except Exception:
@@ -753,7 +754,6 @@ class ESP32SerialHub(BaseSignalHub):
                 else:
                     val = float(s)
                     t_sec = time.perf_counter() - self._t0_host
-
                 try:
                     await self._q.put((t_sec, val))
                 except asyncio.QueueFull:

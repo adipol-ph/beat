@@ -93,7 +93,7 @@ class WaveMonitor:
     def __init__(
             self,
             frequency_samples: float = 10000,
-            frame_dt: float = 0.08,
+            frame_dt: float = 0.5,
             sim_kwargs: dict = {},
             esp_kwargs: dict = {},
         ):
@@ -166,7 +166,7 @@ class WaveMonitor:
             layout=Layout(width='180px', height='40px'))
         self.mode_dropdown = Dropdown(
             options=['Nice Pulsar', 'Model Pulsar'],
-            value='Nice Pulsar',
+            value='Model Pulsar',
             description='Mode:',
             layout=Layout(width='180px', height='40px'))
         self.period_display = HTML("<h3>Spin Period: - s</h3>",
@@ -230,7 +230,8 @@ class WaveMonitor:
                         'linewidth': 1.0}
 
         fig, ax = plt.subplots(figsize=figsize)
-        (line,) = ax.plot([], [], **line_kwargs)
+        # (line,) = ax.plot([], [], **line_kwargs)
+        (line,) = ax.step([], [], **line_kwargs)
 
         if title is not None:
             ax.set_title(title)
@@ -280,7 +281,7 @@ class WaveMonitor:
         if self._current_hub.period_s is not None:
             seconds = 10*self._current_hub.period_s
         else:
-            seconds = 1.0
+            seconds = 10.0
 
         psd_result = self._current_hub.get_psd()
         fold_result = self._current_hub.get_folded()
@@ -291,12 +292,13 @@ class WaveMonitor:
 
         self.rtplot_line.set_data(times, values)
         self.rtplot_ax.set_xlim(max(times.min(), 0), times.max())
-        self.rtplot_ax.set_ylim(values.min()*1.1, values.max()*1.1)
+        self.rtplot_ax.set_ylim(values.min()*0.8, values.max()*1.1)
 
         if psd_result is not None:
             self.fftplot_line.set_data(psd_result.f_hz, psd_result.pxx)
             self.fftplot_ax.set_xlim(psd_result.f_hz.min(), psd_result.f_hz.max())
-            self.fftplot_ax.set_ylim(psd_result.pxx.min()*1.1, psd_result.pxx.max()*1.1)
+            self.fftplot_ax.set_xlim(psd_result.f_hz.min(), 5) # hardcode as for now
+            self.fftplot_ax.set_ylim(psd_result.pxx.min()*0.8, psd_result.pxx.max()*1.1)
 
             self.period_display.value = (
                 f"<h3>Spin Period: {self._current_hub.period_s:.6f} s</h3>")
@@ -306,7 +308,7 @@ class WaveMonitor:
         if fold_result is not None:
             self.profile_line.set_data(fold_result.phase, fold_result.profile)
             self.profile_ax.set_xlim(fold_result.phase.min(), fold_result.phase.max())
-            self.profile_ax.set_ylim(fold_result.profile.min()*1.1, fold_result.profile.max()*1.1)
+            self.profile_ax.set_ylim(fold_result.profile.min()*0.8, fold_result.profile.max()*1.1)
 
         self._render_png(self.rtplot_fig, self.rtplot_image)
         self._render_png(self.fftplot_fig, self.fftplot_image)
