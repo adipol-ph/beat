@@ -21,7 +21,14 @@ PROGRAM = """
 #include <cstdio>
 #include <cstdlib>
 #include "lock_in.h"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 int main(int, char **args) {
+#ifdef _WIN32
+  _setmode(_fileno(stdin), _O_BINARY);   // Windows would change some of the bytes
+#endif
   static LockIn lockIn;
   float hz = atof(args[1]);
   lockIn.begin(hz, atof(args[2]), LockIn::stepSamplesFor(hz, atof(args[3])));

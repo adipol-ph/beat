@@ -8,6 +8,8 @@ if sys.platform != "win32":
     import tty
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform == "win32":   # the invisible screen does not find Windows' fonts by itself
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ["SystemRoot"], "Fonts"))
 
 
 class FakeESP32:

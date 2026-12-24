@@ -13,8 +13,9 @@ dpkg --status beat-pulsar | grep "^Status: install ok installed"
 test -f /usr/share/applications/beat-pulsar.desktop
 test -f /usr/lib/udev/rules.d/70-beat-pulsar.rules
 
-step "Every library is there"
-missing=$(find /opt/beat-pulsar -name "*.so*" -type f -exec ldd {} + 2>/dev/null | grep "not found" | sort -u || true)
+step "Every library is there"   # BEAT looks in its own folder first
+missing=$(find /opt/beat-pulsar -name "*.so*" -type f \
+          -exec env LD_LIBRARY_PATH=/opt/beat-pulsar/_internal ldd {} + 2>/dev/null | grep "not found" | sort -u || true)
 test -z "$missing" || { echo "$missing"; exit 1; }
 
 step "Start it as the app menu does, and find the simulated pulsar"

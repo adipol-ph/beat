@@ -37,7 +37,7 @@ LIBRARIES = ("PySide6-Essentials", "shiboken6", "numpy", "pyqtgraph", "pyserial"
 NOT_NEEDED = ("*Qt6Pdf*", "*Qt6Quick*", "*Qt6Qml*", "*Qt6VirtualKeyboard*", "*qpdf*",
               "*virtualkeyboard*", "opengl32sw.dll", "translations",
               "egldeviceintegrations", "generic", "libqeglfs.so", "libqlinuxfb.so", "libqvnc.so",
-              "libqvkkhrdisplay.so", "libqminimalegl.so",
+              "libqvkkhrdisplay.so", "libqminimalegl.so", "libQt6EglF*",
               "libqgtk3.so")   # would bring the builder's whole GTK desktop along
 
 DESKTOP_ENTRY = """[Desktop Entry]

@@ -20,6 +20,9 @@ def qt():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     app.setOrganizationName("BEAT-tests")
     app.setApplicationName("BEAT-tests")
+    if sys.platform == "win32":
+        app.setFont(QtGui.QFont("Segoe UI"))
+    beat_app.match_thai_font(app)
     return app
 
 
@@ -405,10 +408,10 @@ def test_text_stops_growing_when_the_window_is_full(qt, open_window):
     resized(qt, window, HALVES[0], beat_app.SETUP)
     in_use = int(window.text_size.number.text().rstrip("%"))
     assert 100 <= in_use < 150 and not window.text_size.more.isEnabled()
-    before = window.status.font().pixelSize()
-    window.text_size.less.click()   # one click is enough to see a change
+    before, _ = window._look
+    window.text_size.less.click()   # one click is enough to make a change
     assert window.text_size.value < in_use
-    assert window.status.font().pixelSize() < before
+    assert window._look[0] < before
 
 
 def test_noisy_line_looks_like_an_ordinary_one(qt):
