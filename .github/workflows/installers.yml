@@ -1,0 +1,92 @@
+# Builds the installers for Linux and Windows, and tries each on fresh computers:
+# install, find the simulated pulsar, remove. They are kept under "Artifacts" of each run.
+name: Installers
+
+on:
+  push:
+    branches: ["release-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: pyproject.toml}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3
+      - run: python -m pip install -e .[test]
+      - run: python -m pytest -q
+
+  build-linux:
+    runs-on: ubuntu-22.04   # the installer needs this Ubuntu or a newer one
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: pyproject.toml}
+      - run: >
+          sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libdbus-1-3 libfontconfig1
+          libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1
+          libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+          libwayland-client0 libwayland-cursor0 libwayland-egl1
+      - run: python -m pip install . pyinstaller
+      - run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with: {name: linux-installer, path: dist/*.deb, if-no-files-found: error}
+
+  try-linux:
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:13"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: linux-installer}
+      - run: apt-get update && apt-get install -y --no-install-recommends xvfb xauth
+      - run: mkdir pictures && xvfb-run -a -s "-screen 0 1920x1080x24" sh packaging/test_deb.sh *.deb pictures/self-test.png
+      - id: name
+        if: always()
+        run: echo "name=$(echo '${{ matrix.system }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "pictures-${{ steps.name.outputs.name }}", path: pictures}
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: pyproject.toml}
+      - run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - run: python -m pip install . pyinstaller
+      - run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with: {name: windows-installer, path: dist/*.exe, if-no-files-found: error}
+
+  try-windows:
+    needs: build-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: windows-installer}
+      - run: ./packaging/test_windows.ps1 -Setup (Get-Item *.exe).FullName -Pictures pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "pictures-${{ matrix.os }}", path: pictures}
