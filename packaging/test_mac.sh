@@ -18,6 +18,15 @@ wait_for() {   # wait_for SECONDS COMMAND...
 }
 is_running() { pgrep -f "^$program"; }
 is_gone() { ! is_running; }
+finder_copy() {   # finder_copy FILE FOLDER
+    osascript - "$1" "$2" <<'END'
+on run {theFile, theFolder}
+    with timeout of 90 seconds
+        tell application "Finder" to duplicate (POSIX file theFile as alias) to (POSIX file theFolder as alias)
+    end timeout
+end run
+END
+}
 
 step "Open the disk image"
 open "$image"
@@ -27,9 +36,24 @@ sleep 4
 screencapture -x "$pictures/1-disk-image.png"
 
 step "Copy BEAT to Applications with Finder"
-osascript -e 'with timeout of 90 seconds
-    tell application "Finder" to duplicate item "BEAT.app" of disk "BEAT" to folder "Applications" of startup disk
-end timeout' || fail "Finder could not copy it"
+beat_at_fault=
+if ! finder_copy /Volumes/BEAT/BEAT.app /Applications; then
+    screencapture -x "$pictures/finder-problem.png" || true
+    # Is it BEAT, or can Finder not copy anything on this test machine?
+    trial=$(mktemp -d)
+    osacompile -o "$trial/Tiny.app" -e beep
+    echo hello > "$trial/tiny.txt"
+    ls -ld /Applications
+    try() { if finder_copy "$1" "$2"; then echo "  copied: $1 to $2"; else echo "  not copied: $1 to $2"; return 1; fi; }
+    try "$trial/tiny.txt" /Applications || true
+    try "$trial/tiny.txt" "$HOME/Desktop" || true
+    try /Volumes/BEAT/BEAT.app "$HOME/Desktop" || true
+    if try "$trial/Tiny.app" /Applications; then beat_at_fault=yes; fi
+    if try /Volumes/BEAT/BEAT.app /Applications; then beat_at_fault=; fi   # only a hiccup
+    rm -rf "$trial" /Applications/Tiny.app /Applications/tiny.txt "$HOME/Desktop/tiny.txt" "$HOME/Desktop/BEAT.app"
+    # Copy it another way, so that the rest is tried in any case.
+    test -d "$app" || { echo "NOTE: copied without Finder"; ditto /Volumes/BEAT/BEAT.app "$app"; }
+fi
 test -x "$program" || fail "the app is not in Applications"
 hdiutil detach /Volumes/BEAT -quiet || hdiutil detach /Volumes/BEAT -force
 
@@ -64,4 +88,5 @@ pkill -f "^$program" || true
 step "Remove it"
 rm -rf "$app"
 test ! -e "$app" || fail "it cannot be removed"
+test -z "$beat_at_fault" || fail "Finder copies other apps, but not BEAT"
 step "Everything worked"
