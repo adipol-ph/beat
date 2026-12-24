@@ -35,6 +35,7 @@ FRAME_MS = 40              # redraw 25 times a second
 READOUT_INTERVAL_S = 0.2   # numbers change more slowly, so they can be read
 LIVE_SECONDS = 10.0        # length of the live signal plot
 SPECTRUM_MAX_HZ = 10.0
+PROFILE_PHASES = (0.25, 0.75)   # a closer look at the pulse; the pulse stack shows the whole turn
 STACK_TURNS = 24           # turns in the pulse stack
 AIMING_SECONDS = 60.0      # length of the signal strength plot
 METER_V = (1e-4, 3.3)      # signal strengths at the two ends of the meter, which is logarithmic
@@ -194,7 +195,7 @@ class BeatWindow(QtWidgets.QMainWindow):
     def _build_plots(self):
         self.live_plot = Plot((-LIVE_SECONDS, 0), line_width=1, noisy=True)
         self.spectrum_plot = Plot((0, SPECTRUM_MAX_HZ))
-        self.profile_plot = Plot((0, 1))
+        self.profile_plot = Plot(PROFILE_PHASES)
         self.stack_plot = PulseStack(STACK_TURNS)
         self.history_plot = Plot((-BaseSignalHub.HISTORY_S, 0), min_share=0.02)
         self.strength_plot = Plot((-AIMING_SECONDS, 0))

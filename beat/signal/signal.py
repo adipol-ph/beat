@@ -164,7 +164,9 @@ class BaseSignalHub:
     analysis_min_interval_s : float, optional
         Shortest time between two analyses (default: 0.5).
     fold_bins : int, optional
-        Number of phase bins in the folded profile (default: 64).
+        Number of phase bins in the first, rough profile (default: 64).
+    profile_bins : int, optional
+        Number of phase bins once the pulses have been timed (default: 128).
     stack_turns : int, optional
         Most turns in the pulse stack (default: 24).
 
@@ -192,6 +194,7 @@ class BaseSignalHub:
         analysis_window_seconds: float = 10.0,
         analysis_min_interval_s: float = 0.5,
         fold_bins: int = 64,
+        profile_bins: int = 128,
         stack_turns: int = 24,
     ):
         self.stack_turns = int(stack_turns)
@@ -199,6 +202,7 @@ class BaseSignalHub:
         self.analysis_window_seconds = float(analysis_window_seconds)
         self.analysis_min_interval_s = float(analysis_min_interval_s)
         self.fold_bins = int(fold_bins)
+        self.profile_bins = int(profile_bins)
         self.clear()
 
     # ---- lifecycle ----
@@ -333,6 +337,7 @@ class BaseSignalHub:
         if self.period_s:
             self.period_s = self._refine_period(self.period_s, self._arrivals, t[0])
             self.spin_history.append((float(t[-1]), self.period_s))
+            self._fold = self._fold_timed_pulses(self._arrivals, self.profile_bins) or self._fold
         while self.spin_history and self.spin_history[0][0] < t[-1] - self.HISTORY_S:
             self.spin_history.pop(0)
 
@@ -397,6 +402,25 @@ class BaseSignalHub:
         later = follow(start, +1)
         earlier = follow(start - period, -1)
         return np.array(earlier[::-1] + later)
+
+    def _fold_timed_pulses(self, arrivals: np.ndarray, nbins: int) -> Optional[FoldResult]:
+        """
+        Average the turns after lining up each pulse by its own arrival time.
+
+        A motor never turns quite evenly. Folding with one period for all turns
+        therefore smears the pulse, which makes it look wider and lower than it is.
+        Returns None if too few pulses were timed.
+        """
+        turn = np.arange(arrivals.size)
+        timed = np.isfinite(arrivals)
+        if np.count_nonzero(timed) < MIN_TIMED_PULSES:
+            return None
+        times = np.interp(turn, turn[timed], arrivals[timed])
+        first, last = np.searchsorted(self._t, (times[0], times[-1]))
+        turns = np.interp(self._t[first:last], times, turn)   # a whole number at each pulse
+        has_pulse = timed[np.round(turns).astype(int)]
+        return self._average_by_phase((turns[has_pulse] + 0.5) % 1.0,
+                                      self._x[first:last][has_pulse], nbins)
 
     @staticmethod
     def _refine_period(period: float, arrivals: np.ndarray, since: float) -> float:
@@ -480,7 +504,12 @@ class BaseSignalHub:
     @staticmethod
     def _compute_fold(t: np.ndarray, x: np.ndarray, period: float, nbins: int) -> FoldResult:
         """Stack every turn on top of each other and average, with the pulse near phase 0.5."""
-        phase = BaseSignalHub._phase_at(t, x, period, t)
+        return BaseSignalHub._average_by_phase(
+            BaseSignalHub._phase_at(t, x, period, t), x, nbins)
+
+    @staticmethod
+    def _average_by_phase(phase: np.ndarray, x: np.ndarray, nbins: int) -> FoldResult:
+        """Return the mean signal in each of `nbins` equal parts of the turn."""
         bins = np.minimum((phase * nbins).astype(int), nbins - 1)
         counts = np.bincount(bins, minlength=nbins)
         totals = np.bincount(bins, weights=x, minlength=nbins)

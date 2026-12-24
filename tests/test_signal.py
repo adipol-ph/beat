@@ -166,6 +166,10 @@ def test_real_recording():
     assert stack.rows.shape == (24, 101)
     assert stack.phase[stack.rows.argmax(axis=1)] == pytest.approx(0.5, abs=0.08)
     assert 1.2 < hub.reach() < 3
+    # Folded with a single period, this pulse looks 76 ms wide and 5.7 mV high.
+    fold = hub.get_folded()
+    assert pulse_width(fold) * hub.period_s == pytest.approx(0.055, abs=0.004)
+    assert np.nanmax(fold.profile) == pytest.approx(7.6e-3, abs=0.4e-3)
 
 
 @pytest.mark.parametrize("period", [0.3, 0.722, 1.5, 3.0])
@@ -182,6 +186,33 @@ def test_follows_a_spin_that_slows_down():
     assert hub.period_s == pytest.approx(1 / (1 / 0.8 - 2 * 0.0008 * 35), rel=0.002)
     phase_error = (np.interp(hub._arrivals, t, turns)) % 1.0 - 0.5
     assert np.abs(phase_error).max() < 0.02
+
+
+def pulse_width(fold):
+    """Width of the folded pulse at half its height, in turns."""
+    filled = fold.counts > 0
+    phase = np.linspace(0, 1, 1001)
+    profile = np.interp(phase, fold.phase[filled], fold.profile[filled])
+    return np.mean(profile > 0.5 * (profile.max() + np.median(profile)))
+
+
+@pytest.mark.parametrize("wobble", [0, 0.3])
+def test_uneven_motor_does_not_smear_the_profile(wobble):
+    t = np.arange(0, 40, 0.02)
+    turns = t / 0.97 + wobble * np.sin(t / 4)   # the speed changes by up to 7%
+    x = gaussian_pulses(turns, period=1, width=0.03) + np.random.default_rng(0).normal(0, 0.03, t.size)
+    fold = analysed(t, x).get_folded()
+    assert fold.phase.size == 128
+    assert pulse_width(fold) == pytest.approx(2.355 * 0.03, rel=0.07)
+    assert np.nanmax(fold.profile) == pytest.approx(1.3, rel=0.05)
+    assert fold.phase[np.nanargmax(fold.profile)] == pytest.approx(0.5, abs=0.02)
+
+
+def test_turns_without_a_pulse_do_not_lower_the_profile():
+    t, x = pulses(1.0, seconds=30, noise=0.01)
+    hidden = (t > 18) & (t < 21)
+    x[hidden] = 0.1
+    assert np.nanmax(analysed(t, x).get_folded().profile) == pytest.approx(1.3, rel=0.03)
 
 
 def test_missing_pulses_leave_gaps_and_do_not_shift_the_rest():
