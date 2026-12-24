@@ -59,11 +59,12 @@ END
 }
 
 step "Can this Mac draw icons?"   # before it has seen anything of BEAT
+icons=yes
 if ! ask_for_icon; then
     sample_icon_service before-beat
     sudo killall -9 iconservicesagent iconservicesd || true
     sleep 5
-    ask_for_icon || ask_for_icon || echo "NOTE: it cannot, so no app made with Qt can open here"
+    ask_for_icon || ask_for_icon || icons=
 fi
 
 step "Open the disk image"
@@ -101,8 +102,16 @@ lipo -archs "$program" | grep -w "$(uname -m)" || fail "it is for the other kind
 "$program" --version
 defaults read "$app/Contents/Info.plist" LSMinimumSystemVersion
 
+if test -z "$icons"; then
+    # GitHub's Intel Macs with macOS 26 are like this. Shown on the page of the run:
+    echo "::warning title=BEAT was not opened on macOS $(sw_vers -productVersion), $(uname -m)::This" \
+        "test Mac does not answer when an app asks for an icon, so no app made with Qt can show" \
+        "its window here. BEAT was only installed, checked and removed."
+    rm -rf "$app"
+    exit 0
+fi
+
 step "Open it like any other app"
-ask_for_icon || true
 open "$app"
 wait_for 60 is_running || fail "BEAT does not start"
 if ! wait_for 60 shows_window; then

@@ -264,6 +264,7 @@ The installers contain Qt and PySide6 under the LGPL. Its licence texts are in `
 - **Finest detail in the pulse:** the receiver averages over about 40 ms to cancel lamp flicker and hum, so it cannot show anything shorter. At one turn per second, that is 4% of a turn, and the pulse itself is about 5% wide. A slower spin shows more detail.
 - **Range:** the greatest distance has not been measured with the present sketches. Version 1 reached 1 to 2 m.
 - **Not signed:** Windows and macOS warn before the first start. Signing needs a paid certificate for Windows and a paid Apple developer account for macOS.
+- **Macs that are not fully tried:** GitHub's Intel Macs with macOS 26 cannot show the window of any Qt app, so there the trial only installs, checks and removes BEAT. macOS 14 is not tried at all.
 - **Small laptop screens:** the window opens at 1200 × 760. At 1366 × 768, the taskbar can cover its bottom edge until it is maximised.
 - **ESP32 package:** `ir_receiver` reads its sensor through `driver/i2s.h`, which Espressif has replaced with a newer driver. A future major version of the package may drop it.
 - **Mains frequency:** 50 or 60 Hz must be set in the sketches; they do not detect it.
