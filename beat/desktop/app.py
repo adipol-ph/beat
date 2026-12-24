@@ -137,6 +137,8 @@ class BeatWindow(QtWidgets.QMainWindow):
                              ("Ctrl+Up", partial(self.line_width.step, 1)),
                              ("Ctrl+Down", partial(self.line_width.step, -1))):
             QtGui.QShortcut(QtGui.QKeySequence(keys), self, action)
+        if sys.platform == "darwin":   # Control+Command+F, as in other Mac apps, where F11 is taken
+            QtGui.QShortcut(QtGui.QKeySequence("Meta+Ctrl+F"), self, self._toggle_fullscreen)
 
         self._timer = QtCore.QTimer(self, interval=FRAME_MS)
         self._timer.timeout.connect(self._tick)
@@ -575,7 +577,8 @@ class BeatWindow(QtWidgets.QMainWindow):
     def _explain_open_error(error: OSError) -> str:
         if "Permission denied" in str(error):
             return "no_permission"
-        if "exclusively lock" in str(error) or "PermissionError(13" in str(error):   # Linux, Windows
+        # Another BEAT; another program on Windows; another program on a Mac.
+        if any(text in str(error) for text in ("exclusively lock", "PermissionError(13", "Resource busy")):
             return "port_in_use"
         return "cannot_open"
 
@@ -824,7 +827,8 @@ def main():
     app = QtWidgets.QApplication(sys.argv[:1])
     app.setOrganizationName("BEAT")
     app.setApplicationName("BEAT self-test" if args.self_test else "BEAT")   # own settings
-    app.setWindowIcon(QtGui.QIcon(str(RESOURCES / "icon.svg")))
+    if not (sys.platform == "darwin" and hasattr(sys, "frozen")):   # there the app brings its own
+        app.setWindowIcon(QtGui.QIcon(str(RESOURCES / "icon.svg")))
     match_thai_font(app)
     if args.self_test:
         sys.exit(self_test(app, args.self_test))

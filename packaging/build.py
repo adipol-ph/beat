@@ -8,13 +8,17 @@ Linux: dist/beat-pulsar_<version>_amd64.deb, opened by the software centre of Ub
 Linux Mint and Debian. It runs on the Linux release it was built on and on newer ones,
 so build it on an old one.
 Windows: dist/BEAT-<version>-setup.exe. Needs Inno Setup 6 (https://jrsoftware.org).
+macOS: dist/BEAT-<version>-mac-<apple or intel>.dmg, for the kind of chip it was built on.
+Needs dmgbuild (python -m pip install dmgbuild).
 
-Both contain Python and everything else, so installing needs no internet connection.
+All contain Python and everything else, so installing needs no internet connection.
 """
 
 from importlib import metadata
 import os
 from pathlib import Path
+import platform
+import plistlib
 import re
 import shutil
 import struct
@@ -28,13 +32,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from beat import __version__   # noqa: E402
 
-WINDOWS = sys.platform == "win32"
+WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 BUILD, DIST = ROOT / "build" / "installer", ROOT / "dist"
 PACKAGE = "beat-pulsar"
+MAC_ID = "io.github.adipol-ph.beat"
 LIBRARIES = ("PySide6-Essentials", "shiboken6", "numpy", "pyqtgraph", "pyserial")
 
 # Qt parts that PyInstaller adds because of Qt's plugins, but that BEAT never uses.
 NOT_NEEDED = ("*Qt6Pdf*", "*Qt6Quick*", "*Qt6Qml*", "*Qt6VirtualKeyboard*", "*qpdf*",
+              "QtPdf*", "QtQuick*", "QtQml*", "QtVirtualKeyboard*",   # names on a Mac
               "*virtualkeyboard*", "opengl32sw.dll", "translations",
               "egldeviceintegrations", "generic", "libqeglfs.so", "libqlinuxfb.so", "libqvnc.so",
               "libqvkkhrdisplay.so", "libqminimalegl.so", "libQt6EglF*",
@@ -110,6 +116,23 @@ def write_windows_icon(path: Path):
     path.write_bytes(header + b"".join(data for _, data in pictures))
 
 
+def write_mac_icon(path: Path):
+    """Write an .icns file. Mac icons leave a margin around the picture."""
+    folder = path.with_suffix(".iconset")
+    folder.mkdir()
+    for size in (16, 32, 128, 256, 512):
+        for scale, name in ((1, f"icon_{size}x{size}.png"), (2, f"icon_{size}x{size}@2x.png")):
+            full = size * scale
+            inner = round(full * 824 / 1024)
+            image = QtGui.QImage(full, full, QtGui.QImage.Format.Format_ARGB32)
+            image.fill(0)
+            painter = QtGui.QPainter(image)
+            painter.drawImage((full - inner) // 2, (full - inner) // 2, draw_icon(inner))
+            painter.end()
+            image.save(str(folder / name))
+    subprocess.run(["iconutil", "--convert", "icns", "--output", str(path), str(folder)], check=True)
+
+
 def copy_licences(folder: Path):
     """Copy the licences of everything that is included."""
     shutil.copy(ROOT / "LICENSE", folder / "BEAT-LICENSE.txt")
@@ -132,9 +155,9 @@ def copy_licences(folder: Path):
 
 
 def build_app() -> Path:
-    """Put BEAT, Python and the libraries in one folder and return it."""
-    icon = BUILD / "beat.ico"
-    write_windows_icon(icon)
+    """Put BEAT, Python and the libraries in one folder (on a Mac: one app) and return it."""
+    icon = BUILD / ("beat.icns" if MAC else "beat.ico")
+    write_mac_icon(icon) if MAC else write_windows_icon(icon)
     resources = os.pathsep.join
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", "BEAT",
@@ -143,15 +166,22 @@ def build_app() -> Path:
         "--add-data", resources((str(ROOT / "beat/desktop/*.svg"), "beat/desktop")),
         "--add-data", resources((str(ROOT / "beat/desktop/fonts"), "beat/desktop/fonts")),
         "--exclude-module", "tkinter", "--exclude-module", "PySide6.QtNetwork",
+        *(["--osx-bundle-identifier", MAC_ID] if MAC else []),
         str(ROOT / "beat/desktop/__main__.py")], check=True)
-    app = BUILD / "BEAT"
+    app = BUILD / ("BEAT.app" if MAC else "BEAT")
     for pattern in NOT_NEEDED:
         for path in list(app.rglob(pattern)):
-            shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
-    if not WINDOWS:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+    if not WINDOWS and not MAC:
         remove_unused_libraries(app)
-    (app / "licences").mkdir()
-    copy_licences(app / "licences")
+    licences = app / "Contents/Resources/licences" if MAC else app / "licences"
+    licences.mkdir()
+    copy_licences(licences)
+    if MAC:
+        finish_mac_app(app)
     return app
 
 
@@ -245,11 +275,59 @@ def build_setup(app: Path) -> Path:
     return DIST / f"BEAT-{__version__}-setup.exe"
 
 
+def needed_macos(app: Path) -> str:
+    """Return the oldest version of macOS that all the programs run on."""
+    magic = (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")   # for one kind of chip, or for several
+    programs = [str(p) for p in app.rglob("*") if p.is_file() and not p.is_symlink()
+                and p.open("rb").read(4) in magic]
+    commands = subprocess.run(["otool", "-l", *programs], capture_output=True, text=True,
+                              check=True).stdout
+    versions = re.findall(r"LC_BUILD_VERSION\n.*\n.*\n +minos (\d+)\.(\d+)", commands)
+    versions += re.findall(r"LC_VERSION_MIN_MACOSX\n.*\n +version (\d+)\.(\d+)", commands)
+    return "{}.{}".format(*max((int(major), int(minor)) for major, minor in versions))
+
+
+def finish_mac_app(app: Path):
+    """Describe the app to macOS, and sign it again now that its contents have changed."""
+    for path in list(app.rglob("*")):
+        if path.is_symlink() and not path.exists():   # it pointed to something not needed
+            path.unlink()
+    file = app / "Contents/Info.plist"
+    info = plistlib.loads(file.read_bytes())
+    info.update({
+        "CFBundleShortVersionString": __version__,
+        "CFBundleVersion": __version__,
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": ["en", "th"],
+        "LSApplicationCategoryType": "public.app-category.education",
+        "LSMinimumSystemVersion": needed_macos(app),
+        "NSDocumentsFolderUsageDescription": "BEAT saves your recordings in Documents.",
+        "NSHumanReadableCopyright": "Adipol Phosrisom, MIT licence",
+    })
+    file.write_bytes(plistlib.dumps(info))
+    # "-" signs without a developer account. macOS then asks before opening it the first
+    # time, but an app with a wrong signature would not open at all.
+    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+    print(f"Needs macOS {info['LSMinimumSystemVersion']} or newer")
+
+
+def build_dmg(app: Path) -> Path:
+    chip = "apple" if platform.machine() == "arm64" else "intel"
+    image = DIST / f"BEAT-{__version__}-mac-{chip}.dmg"
+    image.unlink(missing_ok=True)
+    subprocess.run([sys.executable, "-m", "dmgbuild", "--settings",
+                    str(ROOT / "packaging/mac_disk.py"), "-D", f"app={app}", "BEAT", str(image)],
+                   check=True)
+    return image
+
+
 if __name__ == "__main__":
     shutil.rmtree(BUILD, ignore_errors=True)
     BUILD.mkdir(parents=True)
     DIST.mkdir(exist_ok=True)
     gui = QtGui.QGuiApplication([])
     folder = build_app()
-    installer = build_setup(folder) if WINDOWS else build_deb(folder)
+    build = build_setup if WINDOWS else build_dmg if MAC else build_deb
+    installer = build(folder)
     print(f"\n{installer}  ({installer.stat().st_size / 1e6:.0f} MB)")

@@ -449,11 +449,13 @@ def test_pulsar_names_do_not_overlap(qt, width, all_shown):
 @pytest.mark.parametrize("error, message", [
     ("[Errno 13] could not open port /dev/ttyUSB0: [Errno 13] Permission denied: '/dev/ttyUSB0'", "no_permission"),
     ("[Errno 11] Could not exclusively lock port /dev/ttyUSB0: [Errno 11] Resource busy", "port_in_use"),
+    # Mac
+    ("[Errno 16] could not open port /dev/cu.usbserial-10: [Errno 16] Resource busy: '/dev/cu.usbserial-10'", "port_in_use"),
     # Windows, whose explanation is in its own language
     ("could not open port 'COM3': PermissionError(13, 'การเข้าถึงถูกปฏิเสธ', None, 5)", "port_in_use"),
     ("could not open port 'COM3': FileNotFoundError(2, 'File not found', None, 2)", "cannot_open"),
 ])
-def test_port_errors_on_linux_and_windows(error, message):
+def test_port_errors_on_every_system(error, message):
     assert beat_app.BeatWindow._explain_open_error(OSError(error)) == message
 
 

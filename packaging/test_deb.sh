@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs BEAT, tries it and removes it again. Run it as root, and only in a throwaway
-# system such as a container:  test_deb.sh beat-pulsar_2.0.0_amd64.deb picture.png
+# system such as a container:  test_deb.sh beat-pulsar_2.1.0_amd64.deb picture.png
 set -eu
 deb=$(realpath "$1")
 picture=$2

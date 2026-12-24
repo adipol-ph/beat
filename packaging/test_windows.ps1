@@ -1,6 +1,6 @@
 # Installs BEAT by clicking through the setup window like a person would, tries it, and
 # removes it again. Saves a picture of every step. Only for a throwaway computer.
-#     test_windows.ps1 -Setup BEAT-2.0.0-setup.exe -Pictures folder
+#     test_windows.ps1 -Setup BEAT-2.1.0-setup.exe -Pictures folder
 param([Parameter(Mandatory)] [string] $Setup, [Parameter(Mandatory)] [string] $Pictures)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
