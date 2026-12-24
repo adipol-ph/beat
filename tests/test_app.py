@@ -32,6 +32,7 @@ def open_window(qt, tmp_path, monkeypatch):
     QtCore.QSettings.setPath(QtCore.QSettings.Format.NativeFormat,
                              QtCore.QSettings.Scope.UserScope, str(tmp_path))
     monkeypatch.setattr(widgets.list_ports, "comports", lambda: [])
+    QtCore.QSettings().clear()   # Windows keeps them in the registry, whatever the path
     QtCore.QSettings().setValue("language", "en")
     windows = []
 
