@@ -1,0 +1,42 @@
+# The Mac part of installers.yml, once for each kind of chip: build the installer, run the
+# tests, and try the installer on fresh Macs.
+name: Mac installer
+
+on:
+  workflow_call:
+    inputs:
+      chip: {type: string, required: true}      # apple or intel
+      builder: {type: string, required: true}
+      testers: {type: string, required: true}   # a JSON list
+
+jobs:
+  build:
+    runs-on: ${{ inputs.builder }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: pyproject.toml}
+      # Newer Qt versions need macOS 15 (6.10, 6.11) or 26 (6.12), whatever their names say.
+      - run: python -m pip install . pyinstaller dmgbuild "PySide6-Essentials==6.9.*"
+      - run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with: {name: "mac-installer-${{ inputs.chip }}", path: dist/*.dmg, if-no-files-found: error}
+      - run: python -m pip install .[test]
+      - run: python -m pytest -q
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.testers) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: "mac-installer-${{ inputs.chip }}"}
+      - run: bash packaging/test_mac.sh *.dmg pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "pictures-${{ matrix.os }}", path: pictures}

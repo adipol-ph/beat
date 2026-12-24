@@ -79,7 +79,7 @@ print(hub.period_s)   # about 0.7
 | `esp32_codes/ir_receiver` | Receiver sketch. `lock_in.h` is the detector |
 | `circuit/` | Circuit diagrams, and the reasons behind the electronics |
 | `packaging/` | Builds the installers and tries them |
-| `.github/workflows/installers.yml` | Runs the tests and builds the installers on GitHub |
+| `.github/workflows/installers.yml`, `mac.yml` | Run the tests, and build and try the installers on GitHub |
 | `docs/` | These manuals. `make_screenshots.py` renews the pictures |
 
 **Left over from version 1 and not used by the app:** `beat/signal/utils.py`, `beat/signal/utils_2.py`, `pyserial_test.py`, and the sketches `adc_read_speed`, `serial_read` and `serial_read_normal`. `i2s_dmw`, the earlier receiver, still works with the app as a simple fallback, but it can mistake lamp flicker for a pulsar.
@@ -248,7 +248,7 @@ The tests cannot tell whether real light reaches the receiver. After changing a 
 **To release a new version:**
 
 1. Make a branch, for example `release-2.2.0`, and set `__version__` in `beat/__init__.py`. Nothing else holds the version number.
-2. Commit and push the branch, and wait until every job on the [Actions page](https://github.com/adipol-ph/beat/actions) is green.
+2. Commit and push the branch, and wait until every job on the [Actions page](https://github.com/adipol-ph/beat/actions) is green. If GitHub had no free Mac, a job is shown as cancelled: press **Re-run failed jobs**.
 3. Download the installers from that run, and try them once with the real receiver.
 4. Merge the branch into `main`.
 5. On the [Releases page](https://github.com/adipol-ph/beat/releases), draft a new release with a new tag such as `2.2.0` on `main`, attach the installers and publish it.
