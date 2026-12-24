@@ -9,7 +9,7 @@ Linux Mint and Debian. It runs on the Linux release it was built on and on newer
 so build it on an old one.
 Windows: dist/BEAT-<version>-setup.exe. Needs Inno Setup 6 (https://jrsoftware.org).
 macOS: dist/BEAT-<version>-mac-<apple or intel>.dmg, for the kind of chip it was built on.
-Needs dmgbuild (python -m pip install dmgbuild).
+Needs dmgbuild and an older Qt (python -m pip install dmgbuild "PySide6-Essentials==6.9.*").
 
 All contain Python and everything else, so installing needs no internet connection.
 """
@@ -36,6 +36,7 @@ WINDOWS, MAC = sys.platform == "win32", sys.platform == "darwin"
 BUILD, DIST = ROOT / "build" / "installer", ROOT / "dist"
 PACKAGE = "beat-pulsar"
 MAC_ID = "io.github.adipol-ph.beat"
+OLDEST_MACOS = "14.0"   # as promised in the user manual
 LIBRARIES = ("PySide6-Essentials", "shiboken6", "numpy", "pyqtgraph", "pyserial")
 
 # Qt parts that PyInstaller adds because of Qt's plugins, but that BEAT never uses.
@@ -292,6 +293,9 @@ def finish_mac_app(app: Path):
     for path in list(app.rglob("*")):
         if path.is_symlink() and not path.exists():   # it pointed to something not needed
             path.unlink()
+    needed = needed_macos(app)
+    if tuple(map(int, needed.split("."))) > tuple(map(int, OLDEST_MACOS.split("."))):
+        sys.exit(f"Something in the app needs macOS {needed}. Use older versions of the libraries.")
     file = app / "Contents/Info.plist"
     info = plistlib.loads(file.read_bytes())
     info.update({
@@ -300,7 +304,7 @@ def finish_mac_app(app: Path):
         "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": ["en", "th"],
         "LSApplicationCategoryType": "public.app-category.education",
-        "LSMinimumSystemVersion": needed_macos(app),
+        "LSMinimumSystemVersion": needed,
         "NSDocumentsFolderUsageDescription": "BEAT saves your recordings in Documents.",
         "NSHumanReadableCopyright": "Adipol Phosrisom, MIT licence",
     })
@@ -309,7 +313,7 @@ def finish_mac_app(app: Path):
     # time, but an app with a wrong signature would not open at all.
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-    print(f"Needs macOS {info['LSMinimumSystemVersion']} or newer")
+    print(f"Needs macOS {needed} or newer")
 
 
 def build_dmg(app: Path) -> Path:
