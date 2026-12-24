@@ -25,4 +25,4 @@ To check it, with the room lights on:
 
 1. Switch the emitter off. BEAT should not show a spin period.
 2. Point the emitter at the receiver without spinning it. BEAT should say "Steady beam found" and still not show a spin period.
-3. Spin it and move away step by step, aiming again each time (see the README).
+3. Spin it and move away step by step, aiming again each time (see the [user manual](../docs/user-manual.md#3-aim)).
