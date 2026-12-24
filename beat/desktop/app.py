@@ -795,6 +795,7 @@ def self_test(app: QtWidgets.QApplication, picture: str) -> int:
         found = window.scale.isVisible() and window.period_label.text() == "0.500 s"
         if found or time.perf_counter() > deadline:
             saved = window.grab().save(picture)
+            print(f"Pulsar {'found' if found else 'not found'}, language {window.texts.language}")
             window.close()
             app.exit(0 if found and saved else 1)
 

@@ -58,7 +58,7 @@ test -x "$program" || fail "the app is not in Applications"
 hdiutil detach /Volumes/BEAT -quiet || hdiutil detach /Volumes/BEAT -force
 
 step "Signature, kind of chip and version"
-codesign --verify --deep --strict --verbose=2 "$app" || fail "the signature is wrong"
+codesign --verify --deep --strict "$app" || fail "the signature is wrong"
 lipo -archs "$program" | grep -w "$(uname -m)" || fail "it is for the other kind of chip"
 "$program" --version
 defaults read "$app/Contents/Info.plist" LSMinimumSystemVersion
@@ -75,8 +75,11 @@ wait_for 20 is_gone || fail "BEAT does not quit"
 step "Find the simulated pulsar, in English and on a Thai Mac"
 "$program" --self-test "$pictures/self-test.png" || fail "the simulated pulsar was not found"
 defaults write io.github.adipol-ph.beat AppleLocale th_TH
-"$program" --self-test "$pictures/self-test-thai.png" || fail "it does not work in Thai"
-defaults delete io.github.adipol-ph.beat AppleLocale
+defaults write io.github.adipol-ph.beat AppleLanguages -array th-TH en-TH
+result=$("$program" --self-test "$pictures/self-test-thai.png") || fail "it does not work in Thai"
+echo "$result"
+defaults delete io.github.adipol-ph.beat
+case $result in *"language th"*) ;; *) fail "it does not start in Thai on a Thai Mac";; esac
 
 step "What people see the first time after downloading it"   # to look at, not a test
 xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$app"
