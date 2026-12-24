@@ -27,12 +27,27 @@ windows() {   # the programs that have a window on the screen
             .filter(w => w.kCGWindowLayer === 0).map(w => w.kCGWindowOwnerName).join("\n")'
 }
 shows_window() { windows | grep -x BEAT; }
+ask_for_icon() {   # Qt asks for the same one, and waits for it before it shows the first window
+    local result=0
+    limited 30 osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.import("UniformTypeIdentifiers")
+        const kind = $.UTType.typeWithIdentifier("com.apple.application-bundle")
+        const icon = $.NSWorkspace.sharedWorkspace.iconForContentType(kind)
+        "  got an icon of " + icon.TIFFRepresentation.length + " bytes"' || result=$?
+    test $result != 142 || { echo "  no answer in 30 seconds"; return 1; }
+}
+sample_icon_service() {   # sample_icon_service NAME
+    local pid
+    for pid in $(pgrep iconservices); do
+        sudo sample "$pid" 2 -file "$pictures/$1-icon-service-$pid.txt" >/dev/null 2>&1 || true
+    done
+}
 explain() {   # explain NAME: save what BEAT is busy with
     local pid; pid=$(is_running | head -1)
     ps -o pid,stat,etime,time,command -p "$pid" || true
     sudo sample "$pid" 3 -file "$pictures/$1-sample.txt" >/dev/null 2>&1 || true
     log show --last 3m --style compact --predicate 'process == "BEAT" OR eventMessage CONTAINS "BEAT"' \
         2>&1 | tail -300 > "$pictures/$1-log.txt" || true
+    sample_icon_service "$1"
 }
 finder_copy() {   # finder_copy FILE FOLDER
     osascript - "$1" "$2" <<'END'
@@ -43,6 +58,14 @@ on run {theFile, theFolder}
 end run
 END
 }
+
+step "Can this Mac draw icons?"   # before it has seen anything of BEAT
+if ! ask_for_icon; then
+    sample_icon_service before-beat
+    sudo killall -9 iconservicesagent iconservicesd || true
+    sleep 5
+    ask_for_icon || ask_for_icon || echo "NOTE: it cannot, so no app made with Qt can open here"
+fi
 
 step "Open the disk image"
 open "$image"
@@ -80,6 +103,7 @@ lipo -archs "$program" | grep -w "$(uname -m)" || fail "it is for the other kind
 defaults read "$app/Contents/Info.plist" LSMinimumSystemVersion
 
 step "Open it like any other app"
+ask_for_icon || true
 open "$app"
 wait_for 60 is_running || fail "BEAT does not start"
 if ! wait_for 60 shows_window; then
@@ -105,13 +129,13 @@ if ! wait_for 20 is_gone; then
 fi
 
 step "Find the simulated pulsar, in English and on a Thai Mac"
-limited 120 "$program" --self-test "$pictures/self-test.png" || fail "the simulated pulsar was not found"
+limited 120 "$program" --self-test "$pictures/self-test.png" || problem "the simulated pulsar was not found"
 defaults write io.github.adipol-ph.beat AppleLocale th_TH
 defaults write io.github.adipol-ph.beat AppleLanguages -array th-TH en-TH
-result=$(limited 120 "$program" --self-test "$pictures/self-test-thai.png") || fail "it does not work in Thai"
+result=$(limited 120 "$program" --self-test "$pictures/self-test-thai.png") || problem "it does not work in Thai"
 echo "$result"
 defaults delete io.github.adipol-ph.beat
-case $result in *"language th"*) ;; *) fail "it does not start in Thai on a Thai Mac";; esac
+case $result in *"language th"*) ;; *) problem "it does not start in Thai on a Thai Mac";; esac
 
 step "What people see the first time after downloading it"   # to look at, not a test
 xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$app"
