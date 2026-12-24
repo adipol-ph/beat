@@ -8,7 +8,7 @@
  *   spin    pulses in bursts, to fake a rotating pulsar on the bench
  *
  * Settings can be changed live from the Serial Monitor (115200 baud, newline):
- *   rate 1000     pulses per second            width 80     pulse length in us
+ *   rate 275      pulses per second            width 180    pulse length in us
  *   beacon        steady pulses                spin         fake rotation
  *   period 1000   fake spin period in ms       beam 20      % of each turn lit
  *   status        show the current settings
@@ -28,22 +28,26 @@
 // resistor, change it here too, or the LEDs can overheat.
 const EmitterCircuit CIRCUIT = {
   12.0,  // LED supply (V)
-  18.0,  // resistor in series with each LED (ohm); 10 gives about 1.7x the peak light
+  18.0,  // resistor in series with each LED (ohm)
 };
 const uint8_t IR_PIN = 14;
 
 // ---- Start-up settings -----------------------------------------------------
 bool     spinMode     = false;
-// 8% duty, against 10% in version 1. Few long pulses beat many short ones here:
+// 5% duty, against 10% in version 1. Few long pulses beat many short ones here:
 // the receiver's phototransistor is slow, so a very short flash fades before it
 // has fully responded.
-uint32_t pulseHz      = 1000;
-float    pulseUs      = 80;
+// The receiver listens for exactly this rate: change FLASH_HZ in ir_receiver.ino too.
+// It must be halfway between two multiples of the mains frequency, where the receiver
+// hears neither lamp flicker nor electrical hum: 5.5 x 50 = 275 on 50 Hz mains, or
+// 5.5 x 60 = 330 on 60 Hz mains (with pulses of 150 us, for the same LED heat).
+uint32_t pulseHz      = 275;
+float    pulseUs      = 180;
 uint32_t spinPeriodMs = 1000;
 uint32_t beamPercent  = 20;
 
 // ---- Limits for the live settings ------------------------------------------
-const uint32_t MIN_PULSE_HZ = 1000;  // the receiver looks for one peak every ~5 ms
+const uint32_t MIN_PULSE_HZ = 210;   // i2s_dmw needs a whole pulse every 5.12 ms
 const uint32_t MAX_PULSE_HZ = 40000;
 const float    MIN_PULSE_US = 2;     // the MOSFET needs about this long to switch
 
@@ -67,7 +71,7 @@ void setLit(bool on) {
 // Apply pulseHz and pulseUs, shortening the pulse if the LED could not take it.
 void applyPulse() {
   setLit(false);
-  delay(3);  // let the old pulse train finish before changing the timer
+  delay(6);  // let the last pulse finish (up to 4.8 ms) before changing the timer
 
   pwmBits = bitsFor(pulseHz);
   if (ledcChangeFrequency(IR_PIN, pulseHz, pwmBits) == 0) {

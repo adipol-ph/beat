@@ -4,7 +4,7 @@
 #define ADC_INPUT ADC1_CHANNEL_6 // GPIO 34
 #define BUFFER_SIZE 1024
 
-const int numAverages = 20; //the number of data to find the average
+const int numAverages = 10; //the number of data to find the average (one every 5.12 ms, so about 50 ms; more would flatten the pulse)
 const unsigned long printmicrosecond = 20000; //the interval between serial print the data 
 int readings[numAverages];
 int readIndex = 0;
