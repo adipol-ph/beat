@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "beat"
+description = "Basic Experiment for Astronomical Timing: a hands-on pulsar demonstrator"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = [
+    "numpy>=1.22",
+    "pyqtgraph>=0.13.7",
+    "pyserial>=3.5",
+    "PySide6-Essentials>=6.5",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+beat = "beat.desktop.app:main"
+
+[tool.setuptools]
+packages = ["beat", "beat.desktop", "beat.signal"]
+
+[tool.setuptools.dynamic]
+version = { attr = "beat.__version__" }
+
+[tool.setuptools.package-data]
+"beat.desktop" = ["*.svg", "fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
