@@ -12,12 +12,28 @@ pictures=$(cd "$pictures" && pwd)
 
 step() { echo "=== $*"; }
 fail() { echo "FAILED: $*"; screencapture -x "$pictures/failed.png" || true; exit 1; }
+problems=
+problem() { echo "PROBLEM: $*"; problems="$problems $*."; }   # go on, but fail at the end
 wait_for() {   # wait_for SECONDS COMMAND...
     local end=$((SECONDS + $1)); shift
     until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $end ] || return 1; sleep 1; done
 }
 is_running() { pgrep -f "^$program"; }
 is_gone() { ! is_running; }
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # limited SECONDS COMMAND...
+windows() {   # the programs that have a window on the screen
+    osascript -l JavaScript -e 'ObjC.import("CoreGraphics")
+        ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)))
+            .filter(w => w.kCGWindowLayer === 0).map(w => w.kCGWindowOwnerName).join("\n")'
+}
+shows_window() { windows | grep -x BEAT; }
+explain() {   # explain NAME: save what BEAT is busy with
+    local pid; pid=$(is_running | head -1)
+    ps -o pid,stat,etime,time,command -p "$pid" || true
+    sudo sample "$pid" 3 -file "$pictures/$1-sample.txt" >/dev/null 2>&1 || true
+    log show --last 3m --style compact --predicate 'process == "BEAT" OR eventMessage CONTAINS "BEAT"' \
+        2>&1 | tail -300 > "$pictures/$1-log.txt" || true
+}
 finder_copy() {   # finder_copy FILE FOLDER
     osascript - "$1" "$2" <<'END'
 on run {theFile, theFolder}
@@ -36,7 +52,6 @@ sleep 4
 screencapture -x "$pictures/1-disk-image.png"
 
 step "Copy BEAT to Applications with Finder"
-beat_at_fault=
 if ! finder_copy /Volumes/BEAT/BEAT.app /Applications; then
     screencapture -x "$pictures/finder-problem.png" || true
     # Is it BEAT, or can Finder not copy anything on this test machine?
@@ -48,8 +63,9 @@ if ! finder_copy /Volumes/BEAT/BEAT.app /Applications; then
     try "$trial/tiny.txt" /Applications || true
     try "$trial/tiny.txt" "$HOME/Desktop" || true
     try /Volumes/BEAT/BEAT.app "$HOME/Desktop" || true
-    if try "$trial/Tiny.app" /Applications; then beat_at_fault=yes; fi
-    if try /Volumes/BEAT/BEAT.app /Applications; then beat_at_fault=; fi   # only a hiccup
+    if try "$trial/Tiny.app" /Applications && ! try /Volumes/BEAT/BEAT.app /Applications; then
+        problem "Finder copies other apps, but not BEAT"
+    fi
     rm -rf "$trial" /Applications/Tiny.app /Applications/tiny.txt "$HOME/Desktop/tiny.txt" "$HOME/Desktop/BEAT.app"
     # Copy it another way, so that the rest is tried in any case.
     test -d "$app" || { echo "NOTE: copied without Finder"; ditto /Volumes/BEAT/BEAT.app "$app"; }
@@ -66,17 +82,33 @@ defaults read "$app/Contents/Info.plist" LSMinimumSystemVersion
 step "Open it like any other app"
 open "$app"
 wait_for 60 is_running || fail "BEAT does not start"
-sleep 8
+if ! wait_for 60 shows_window; then
+    problem "BEAT does not show its window"
+    echo "Windows on the screen: $(windows 2>&1)"
+    screencapture -x "$pictures/no-window.png" || true
+    explain no-window
+    pkill -9 -f "^$program" || true
+    wait_for 20 is_gone || true
+    open "$app"
+    if wait_for 60 shows_window; then echo "  but it does the second time"; else explain no-window-again; fi
+fi
+sleep 5
 is_running >/dev/null || fail "BEAT stopped by itself"
 screencapture -x "$pictures/2-beat.png"
-osascript -e 'tell application "BEAT" to quit' || true
-wait_for 20 is_gone || fail "BEAT does not quit"
+osascript -e 'with timeout of 20 seconds
+    tell application "BEAT" to quit
+end timeout' || true   # Qt answers "canceled" and then quits
+if ! wait_for 20 is_gone; then
+    problem "BEAT does not quit"
+    explain no-quit
+    pkill -9 -f "^$program" || true
+fi
 
 step "Find the simulated pulsar, in English and on a Thai Mac"
-"$program" --self-test "$pictures/self-test.png" || fail "the simulated pulsar was not found"
+limited 120 "$program" --self-test "$pictures/self-test.png" || fail "the simulated pulsar was not found"
 defaults write io.github.adipol-ph.beat AppleLocale th_TH
 defaults write io.github.adipol-ph.beat AppleLanguages -array th-TH en-TH
-result=$("$program" --self-test "$pictures/self-test-thai.png") || fail "it does not work in Thai"
+result=$(limited 120 "$program" --self-test "$pictures/self-test-thai.png") || fail "it does not work in Thai"
 echo "$result"
 defaults delete io.github.adipol-ph.beat
 case $result in *"language th"*) ;; *) fail "it does not start in Thai on a Thai Mac";; esac
@@ -91,5 +123,5 @@ pkill -f "^$program" || true
 step "Remove it"
 rm -rf "$app"
 test ! -e "$app" || fail "it cannot be removed"
-test -z "$beat_at_fault" || fail "Finder copies other apps, but not BEAT"
+test -z "$problems" || fail "$problems"
 step "Everything worked"
