@@ -469,8 +469,7 @@ class BeatWindow(QtWidgets.QMainWindow):
         default = ESP32 if self.port_box.count() else SIMULATED
         source = ESP32 if port else settings.value("source", default)
         self.source_box.setCurrentIndex(max(self.source_box.findData(source), 0))
-        thai = QtCore.QLocale.system().language() == QtCore.QLocale.Language.Thai
-        language = settings.value("language", "th" if thai else "en")
+        language = settings.value("language", "th" if computer_is_thai() else "en")
         self.language_box.setCurrentIndex(max(self.language_box.findData(language), 0))
         self._apply_language()
         self.text_size.set_value(int(settings.value("text_size", 100)))
@@ -775,6 +774,13 @@ def match_thai_font(app: QtWidgets.QApplication):
     app.setFont(font)
 
 
+def computer_is_thai() -> bool:
+    """Tell whether the computer's texts, or its dates and numbers, are in Thai."""
+    system = QtCore.QLocale.system()
+    return (system.language() == QtCore.QLocale.Language.Thai
+            or "".join(system.uiLanguages()[:1]).split("-")[0] == "th")
+
+
 def self_test(app: QtWidgets.QApplication, picture: str) -> int:
     """
     Check an installation: find the simulated pulsar and save a picture of the window.
@@ -795,7 +801,9 @@ def self_test(app: QtWidgets.QApplication, picture: str) -> int:
         found = window.scale.isVisible() and window.period_label.text() == "0.500 s"
         if found or time.perf_counter() > deadline:
             saved = window.grab().save(picture)
-            print(f"Pulsar {'found' if found else 'not found'}, language {window.texts.language}")
+            system = QtCore.QLocale.system()
+            print(f"Pulsar {'found' if found else 'not found'}, language {window.texts.language}",
+                  f"(computer: {system.name()}, {' '.join(system.uiLanguages())})")
             window.close()
             app.exit(0 if found and saved else 1)
 

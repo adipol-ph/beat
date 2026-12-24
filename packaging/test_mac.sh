@@ -29,9 +29,8 @@ windows() {   # the programs that have a window on the screen
 shows_window() { windows | grep -x BEAT; }
 ask_for_icon() {   # Qt asks for the same one, and waits for it before it shows the first window
     local result=0
-    limited 30 osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.import("UniformTypeIdentifiers")
-        const kind = $.UTType.typeWithIdentifier("com.apple.application-bundle")
-        const icon = $.NSWorkspace.sharedWorkspace.iconForContentType(kind)
+    limited 30 osascript -l JavaScript -e 'ObjC.import("AppKit")
+        const icon = $.NSWorkspace.sharedWorkspace.iconForFileType("com.apple.application-bundle")
         "  got an icon of " + icon.TIFFRepresentation.length + " bytes"' || result=$?
     test $result != 142 || { echo "  no answer in 30 seconds"; return 1; }
 }
