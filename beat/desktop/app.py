@@ -776,10 +776,10 @@ def match_thai_font(app: QtWidgets.QApplication):
 
 
 def computer_is_thai() -> bool:
-    """Tell whether the computer's texts, or its dates and numbers, are in Thai."""
-    system = QtCore.QLocale.system()
-    return (system.language() == QtCore.QLocale.Language.Thai
-            or "".join(system.uiLanguages()[:1]).split("-")[0] == "th")
+    """Tell whether the computer is set to Thai."""
+    # Not QLocale.system(): on a Mac, PySide takes that one from the variable LANG,
+    # which is missing when an app is opened from Finder.
+    return QtCore.QLocale().language() == QtCore.QLocale.Language.Thai
 
 
 def self_test(app: QtWidgets.QApplication, picture: str) -> int:
@@ -802,9 +802,8 @@ def self_test(app: QtWidgets.QApplication, picture: str) -> int:
         found = window.scale.isVisible() and window.period_label.text() == "0.500 s"
         if found or time.perf_counter() > deadline:
             saved = window.grab().save(picture)
-            system = QtCore.QLocale.system()
             print(f"Pulsar {'found' if found else 'not found'}, language {window.texts.language}",
-                  f"(computer: {system.name()}, {' '.join(system.uiLanguages())})")
+                  f"(computer: {QtCore.QLocale().name()})")
             window.close()
             app.exit(0 if found and saved else 1)
 

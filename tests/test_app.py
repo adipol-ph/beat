@@ -301,10 +301,14 @@ def test_language_is_chosen_on_setup_and_remembered(qt, open_window):
 
 
 @pytest.mark.parametrize("country, start", [("th_TH", "เริ่ม"), ("en_GB", "Start"), ("de_DE", "Start")])
-def test_first_start_uses_the_language_of_the_computer(open_window, monkeypatch, country, start):
+def test_first_start_uses_the_language_of_the_computer(open_window, country, start):
     QtCore.QSettings().remove("language")
-    monkeypatch.setattr(QtCore.QLocale, "system", lambda: QtCore.QLocale(country))
-    assert open_window().start_button.text() == start
+    before = QtCore.QLocale()
+    QtCore.QLocale.setDefault(QtCore.QLocale(country))
+    try:
+        assert open_window().start_button.text() == start
+    finally:
+        QtCore.QLocale.setDefault(before)
 
 
 def test_window_keeps_its_size_when_the_screen_changes(qt, open_window):

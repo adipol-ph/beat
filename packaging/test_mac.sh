@@ -138,14 +138,12 @@ fi
 
 step "Find the simulated pulsar, in English and on a Thai Mac"
 limited 120 "$program" --self-test "$pictures/self-test.png" || problem "the simulated pulsar was not found"
-# Thai as in System Settings, and BEAT started as Finder does it, not from this shell.
+# Thai as in System Settings, and BEAT started as Finder does it: without this shell's LANG.
 defaults write -g AppleLanguages -array th-TH en-TH
 defaults write -g AppleLocale th_TH
-echo "From this shell: $(limited 120 "$program" --self-test "$pictures/thai-shell.png")"
-echo "The same without LANG: $(limited 120 env -u LANG -u LC_ALL -u LC_CTYPE \
-    "$program" --self-test "$pictures/thai-no-lang.png")"
-limited 120 open -W -n --stdout "$pictures/thai.txt" "$app" --args --self-test "$pictures/self-test-thai.png" || true
-echo "Like Finder: $(cat "$pictures/thai.txt")"
+limited 120 env -u LANG -u LC_ALL -u LC_CTYPE open -W -n --stdout "$pictures/thai.txt" "$app" \
+    --args --self-test "$pictures/self-test-thai.png" || true
+cat "$pictures/thai.txt" || true
 grep -q "found, language th" "$pictures/thai.txt" || problem "it does not start in Thai on a Thai Mac"
 defaults write -g AppleLanguages -array en-US
 defaults write -g AppleLocale en_US
