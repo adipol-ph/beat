@@ -182,7 +182,7 @@ Every entry in `TEXTS` is a pair (English, Thai). Add a third text to each, then
 
 ### Add a real pulsar to the scale
 
-Add its name and period in seconds to `REAL_PULSARS` in `widgets.py`, in order of period, and its name to `NAMES_FIRST`. Periods from 1 ms to 10 s fit on the scale.
+Add its name and period in seconds to `REAL_PULSARS` in `widgets.py`, in order of period, and its name to `NAMES_FIRST`. Periods from 1 ms to 100 s fit on the scale.
 
 ### Add a source of signal
 

@@ -434,9 +434,12 @@ def test_noisy_line_looks_like_an_ordinary_one(qt):
     assert np.abs(pictures[0] - pictures[1]).mean() < 0.1 * ink
 
 
-@pytest.mark.parametrize("width, all_shown", [(700, True), (400, False)])
-def test_pulsar_names_do_not_overlap(qt, width, all_shown):
-    scale = widgets.PulsarScale(widgets.Texts())
+@pytest.mark.parametrize("language", ["en", "th"])
+@pytest.mark.parametrize("width, all_shown", [(700, True), (580, True), (400, False)])   # 580: at first start
+def test_pulsar_names_do_not_overlap(qt, width, all_shown, language):
+    texts = widgets.Texts()
+    texts.set_language(language)
+    scale = widgets.PulsarScale(texts)
     scale.resize(width, scale.HEIGHT)
     picture = QtGui.QPixmap(10, 10)
     painter = QtGui.QPainter(picture)
@@ -444,10 +447,23 @@ def test_pulsar_names_do_not_overlap(qt, width, all_shown):
     metrics = QtGui.QFontMetricsF(widgets.sized_font(12))
     painter.end()
     assert (len(names) == len(widgets.REAL_PULSARS)) == all_shown
-    assert {"Fastest known", "First discovered", "Crab"} <= {name for _, _, name, _ in names}
+    records = {texts.get(name) for name in ("fastest_known", "first_discovered", "slowest_known")}
+    assert records | {"Crab"} <= {name for _, _, _, name, _ in names}
     for above in (True, False):
-        row = sorted((x, 0.5 * metrics.horizontalAdvance(name)) for x, up, name, _ in names if up == above)
-        assert all(x2 - half2 > x1 + half1 for (x1, half1), (x2, half2) in zip(row, row[1:]))
+        row = sorted((middle, 0.5 * metrics.horizontalAdvance(name), x)
+                     for x, middle, up, name, _ in names if up == above)
+        assert all(x2 - half2 > x1 + half1 for (x1, half1, _), (x2, half2, _) in zip(row, row[1:]))
+        assert all(abs(x - middle) <= half + 8 for middle, half, x in row)   # still at its pulsar
+        assert row[0][0] - row[0][1] >= 0 and row[-1][0] + row[-1][1] <= width
+
+
+def test_scale_names_the_record_holders(qt):
+    names = dict(widgets.REAL_PULSARS)
+    assert names["fastest_known"] == min(names.values()) and names["slowest_known"] == max(names.values())
+    assert set(widgets.NAMES_FIRST) == set(names)
+    for name, pulsar in (("fastest_known", "J1748−2446ad"), ("first_discovered", "B1919+21"),
+                         ("slowest_known", "J0901−4046")):
+        assert all(text.endswith(f" ({pulsar})") for text in TEXTS[name])
 
 
 @pytest.mark.parametrize("error, message", [

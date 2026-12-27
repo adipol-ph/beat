@@ -135,9 +135,9 @@ BEAT fits itself to any screen, from a laptop to a 4K display.
 | **Spin period** | "One turn takes this long." It is measured from the last 10 seconds |
 | **Power spectrum** | "The computer looks for a rhythm in the signal." The dashed line marks the spin. The other peaks are multiples of it, like the overtones of a musical note |
 | **Pulse stack** | "Every line is one turn, with the newest at the top." When the spin changes, the pulses drift sideways |
-| **Folded pulse profile** | "We lay all these turns on top of each other, and the noise averages out." This is how astronomers bring out faint pulsars. It is a close-up of the pulse, from a quarter to three quarters of a turn |
-| **Your pulsar among real ones** | "Ours turns about as fast as this one in the sky." The first pulsar was discovered in 1967 and turns once in 1.34 seconds. The fastest known turns more than 700 times a second |
-| **Spin over time** | "Real pulsars also slow down, but so slowly that it takes very precise clocks to notice." It shows the last 3 minutes |
+| **Pulse profile** | "We lay all these turns on top of each other, and the noise averages out." This is how astronomers bring out faint pulsars. It is a close-up of the pulse, from a quarter to three quarters of a turn |
+| **Your pulsar among real ones** | "Ours turns about as fast as this one in the sky." The first pulsar, B1919+21, was discovered in 1967 and turns once in 1.34 seconds. The fastest known, J1748−2446ad, turns 716 times a second. The slowest known, J0901−4046, takes 76 seconds for one turn. Some newly found objects repeat only every few minutes or hours, but astronomers still debate what they are |
+| **Spin period over time** | "Real pulsars also slow down, but so slowly that it takes very precise clocks to notice." It shows the last 3 minutes |
 
 **Things to try with visitors:**
 

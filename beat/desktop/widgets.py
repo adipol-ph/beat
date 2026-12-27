@@ -14,7 +14,8 @@ SURFACE, PANEL, GRID = "#191919", "#222222", "#4a4a4a"
 TEXT, TEXT_MUTED, SIGNAL = "#efefef", "#9c9c9c", "#338ced"
 
 # Real pulsars and their spin periods in seconds, in order of period. The first
-# entry is a name, or the name of a text in texts.py.
+# entry is a name, or the name of a text in texts.py. The fastest and the slowest are those
+# of the ATNF Pulsar Catalogue 2.9.0: https://www.atnf.csiro.au/research/pulsar/psrcat/
 REAL_PULSARS = (
     ("fastest_known", 0.0014),
     ("Crab", 0.033),
@@ -22,10 +23,10 @@ REAL_PULSARS = (
     ("Geminga", 0.237),
     ("B0329+54", 0.715),
     ("first_discovered", 1.337),
-    ("J2144−3933", 8.51),
+    ("slowest_known", 75.9),
 )
 # If there is no room for all the names, the first ones in this list are shown.
-NAMES_FIRST = ("fastest_known", "first_discovered", "J2144−3933", "Crab", "Vela", "B0329+54", "Geminga")
+NAMES_FIRST = ("fastest_known", "first_discovered", "slowest_known", "Crab", "Vela", "B0329+54", "Geminga")
 
 
 def sized_font(pixels: float) -> QtGui.QFont:
@@ -326,8 +327,9 @@ class StarView(QtWidgets.QWidget):
 class PulsarScale(QtWidgets.QWidget):
     """The measured spin period on a line with those of real pulsars."""
 
-    SHORTEST_S, LONGEST_S = 0.001, 10.0
-    TICKS = ((0.001, "1 ms"), (0.01, "10 ms"), (0.1, "0.1 s"), (1.0, "1 s"), (10.0, "10 s"))
+    SHORTEST_S, LONGEST_S = 0.001, 100.0
+    TICKS = ((0.001, "1 ms"), (0.01, "10 ms"), (0.1, "0.1 s"), (1.0, "1 s"), (10.0, "10 s"),
+             (100.0, "100 s"))
     MARGIN, HEIGHT, MIN_WIDTH = 48, 172, 400   # in pixels before scaling, like all sizes in paintEvent
 
     def __init__(self, texts: Texts):
@@ -397,10 +399,10 @@ class PulsarScale(QtWidgets.QWidget):
         painter.setBrush(QtGui.QColor(TEXT))
         for _, period in REAL_PULSARS:
             painter.drawEllipse(QtCore.QPointF(self.position(period), line), 4, 4)
-        for x, above, name, period in self.names_that_fit(painter):
+        for x, name_x, above, name, period in self.names_that_fit(painter):
             top = line - 44 if above else line + 26
             write(x, top + 17, period, TEXT_MUTED, 12)
-            write(x, top, name, TEXT, 12)
+            write(name_x, top, name, TEXT, 12)
 
         if yours is not None:
             painter.setBrush(QtGui.QColor(SIGNAL))
@@ -408,23 +410,53 @@ class PulsarScale(QtWidgets.QWidget):
             painter.drawEllipse(QtCore.QPointF(yours, line), 8, 8)
             write(yours, line - 73, self._texts.get("yours", period=self._period), TEXT, 14, bold=True)
 
-
     def names_that_fit(self, painter: QtGui.QPainter) -> list:
-        """Return (x, whether above the line, name, period) of the names with enough room."""
+        """
+        Return the names with enough room, as tuples of the x position of the pulsar and of
+        the middle of its name, whether it goes above the line, its name and its period.
+        """
         font = painter.font()
         font.setPixelSize(12)
         font.setBold(False)
         metrics = QtGui.QFontMetricsF(font)
-        taken, names = [], []
-        for name, period in sorted(REAL_PULSARS, key=lambda p: NAMES_FIRST.index(p[0])):
-            above = [n for n, _ in REAL_PULSARS].index(name) % 2 == 0   # above and below in turn
+        rows, names = {True: {}, False: {}}, []
+        for name in NAMES_FIRST:
+            index = [n for n, _ in REAL_PULSARS].index(name)
+            period = REAL_PULSARS[index][1]
+            above = index % 2 == 0   # above and below in turn
             text = self._texts.get(name) if name in TEXTS else name
-            x, half = self.position(period), 0.5 * metrics.horizontalAdvance(text) + 4
-            if all(above != other or abs(x - x2) >= half + half2 for other, x2, half2 in taken):
-                taken.append((above, x, half))
-                names.append((x, above, text,
+            row = {**rows[above], (self.position(period), text, period): metrics.horizontalAdvance(text) + 16}
+            if self._line_up(row) is not None:
+                rows[above] = row
+        for above, row in rows.items():
+            for (x, text, period), middle in self._line_up(row).items():
+                names.append((x, middle, above, text,
                               f"{period * 1000:.3g} ms" if period < 0.1 else f"{period:.3g} s"))
         return names
+
+    def _line_up(self, row: dict) -> Optional[dict]:
+        """
+        Place names side by side, each centred on its pulsar or moved aside just enough.
+
+        Parameters
+        ----------
+        row : dict
+            Width of each name. The keys start with the x position of the pulsar.
+
+        Returns
+        -------
+        dict or None
+            Middle of each name, or None if one would not be at its pulsar any more.
+        """
+        full_width, end, middles = self.width() / self._zoom, 0.0, {}
+        for key, width in sorted(row.items()):
+            x = key[0]
+            left = max(min(x - width / 2, full_width - width), end)
+            end = left + width
+            if not left <= x <= end or end > full_width + 0.1:   # 0.1 for rounding
+                return None
+            middles[key] = left + width / 2
+        return middles
 
 
 class Stepper(QtWidgets.QWidget):
